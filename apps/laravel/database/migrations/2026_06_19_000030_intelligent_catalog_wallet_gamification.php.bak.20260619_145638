@@ -1,0 +1,160 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+class IntelligentCatalogWalletGamification extends Migration
+{
+    public function up()
+    {
+        Schema::table('categorias_beneficio', function (Blueprint $table) {
+            if (!Schema::hasColumn('categorias_beneficio', 'grupo_catalogo')) {
+                $table->string('grupo_catalogo', 60)->nullable()->index();
+            }
+            if (!Schema::hasColumn('categorias_beneficio', 'descripcion')) {
+                $table->text('descripcion')->nullable();
+            }
+        });
+
+        Schema::table('marcas', function (Blueprint $table) {
+            if (!Schema::hasColumn('marcas', 'tipo_proveedor')) {
+                $table->string('tipo_proveedor', 60)->default('externo')->index();
+            }
+        });
+
+        Schema::table('tiendas_fisicas', function (Blueprint $table) {
+            if (!Schema::hasColumn('tiendas_fisicas', 'campus')) {
+                $table->string('campus', 80)->nullable()->index();
+            }
+            if (!Schema::hasColumn('tiendas_fisicas', 'referencia_campus')) {
+                $table->string('referencia_campus', 160)->nullable();
+            }
+            if (!Schema::hasColumn('tiendas_fisicas', 'horario')) {
+                $table->string('horario', 160)->nullable();
+            }
+            if (!Schema::hasColumn('tiendas_fisicas', 'telefono')) {
+                $table->string('telefono', 50)->nullable();
+            }
+            if (!Schema::hasColumn('tiendas_fisicas', 'metadata')) {
+                $table->jsonb('metadata')->nullable();
+            }
+        });
+
+        Schema::table('beneficios', function (Blueprint $table) {
+            if (!Schema::hasColumn('beneficios', 'subtitulo')) {
+                $table->string('subtitulo', 180)->nullable();
+            }
+            if (!Schema::hasColumn('beneficios', 'etiquetas')) {
+                $table->jsonb('etiquetas')->nullable();
+            }
+            if (!Schema::hasColumn('beneficios', 'es_recompensa_universidad')) {
+                $table->boolean('es_recompensa_universidad')->default(false)->index();
+            }
+            if (!Schema::hasColumn('beneficios', 'tipo_recompensa_universidad')) {
+                $table->string('tipo_recompensa_universidad', 80)->nullable()->index();
+            }
+            if (!Schema::hasColumn('beneficios', 'campus')) {
+                $table->string('campus', 80)->nullable()->index();
+            }
+            if (!Schema::hasColumn('beneficios', 'prioridad_geo')) {
+                $table->unsignedSmallInteger('prioridad_geo')->default(50)->index();
+            }
+            if (!Schema::hasColumn('beneficios', 'metadata')) {
+                $table->jsonb('metadata')->nullable();
+            }
+        });
+
+        Schema::table('transacciones_puntos', function (Blueprint $table) {
+            if (!Schema::hasColumn('transacciones_puntos', 'ciclo_academico')) {
+                $table->string('ciclo_academico', 20)->nullable()->index();
+            }
+            if (!Schema::hasColumn('transacciones_puntos', 'caduca_semestre')) {
+                $table->boolean('caduca_semestre')->default(true)->index();
+            }
+        });
+
+        if (!Schema::hasTable('acciones_puntos')) {
+            Schema::create('acciones_puntos', function (Blueprint $table) {
+                $table->id();
+                $table->string('codigo', 80)->unique();
+                $table->string('nombre', 180);
+                $table->text('descripcion')->nullable();
+                $table->string('tipo_esfuerzo', 60)->default('app')->index();
+                $table->unsignedInteger('puntos_base');
+                $table->string('frecuencia_limite', 30)->default('daily')->index();
+                $table->unsignedInteger('max_por_periodo')->default(1);
+                $table->boolean('requiere_validacion')->default(false);
+                $table->boolean('activo')->default(true)->index();
+                $table->jsonb('metadata')->nullable();
+                $table->timestamps();
+            });
+        }
+
+        if (!Schema::hasTable('eventos_puntos')) {
+            Schema::create('eventos_puntos', function (Blueprint $table) {
+                $table->id();
+                $table->foreignId('usuario_id')->constrained('usuarios_fidelidad')->cascadeOnDelete();
+                $table->string('accion_codigo', 80)->index();
+                $table->string('referencia', 180);
+                $table->integer('valor')->default(1);
+                $table->integer('puntos_otorgados')->default(0);
+                $table->string('estado', 30)->default('aplicado')->index();
+                $table->timestamp('aplicado_en')->nullable();
+                $table->jsonb('metadata')->nullable();
+                $table->timestamps();
+
+                $table->unique(['usuario_id', 'accion_codigo', 'referencia'], 'eventos_puntos_unique_ref');
+            });
+        }
+
+        if (!Schema::hasTable('beneficio_reviews')) {
+            Schema::create('beneficio_reviews', function (Blueprint $table) {
+                $table->id();
+                $table->foreignId('usuario_id')->constrained('usuarios_fidelidad')->cascadeOnDelete();
+                $table->foreignId('beneficio_id')->constrained('beneficios')->cascadeOnDelete();
+                $table->unsignedTinyInteger('estrellas');
+                $table->text('comentario')->nullable();
+                $table->boolean('puntos_otorgados')->default(false);
+                $table->timestamps();
+
+                $table->unique(['usuario_id', 'beneficio_id']);
+            });
+        }
+
+        // Normalización no destructiva de categorías solicitadas por negocio.
+        DB::table('categorias_beneficio')->updateOrInsert(
+            ['slug' => 'alimentacion'],
+            ['nombre' => 'Alimentación', 'icono' => 'utensils', 'orden' => 1, 'activo' => true, 'grupo_catalogo' => 'alimentacion', 'updated_at' => now(), 'created_at' => now()]
+        );
+        DB::table('categorias_beneficio')->updateOrInsert(
+            ['slug' => 'salud'],
+            ['nombre' => 'Salud', 'icono' => 'heart-pulse', 'orden' => 2, 'activo' => true, 'grupo_catalogo' => 'salud', 'updated_at' => now(), 'created_at' => now()]
+        );
+        DB::table('categorias_beneficio')->updateOrInsert(
+            ['slug' => 'educacion'],
+            ['nombre' => 'Educación', 'icono' => 'graduation-cap', 'orden' => 3, 'activo' => true, 'grupo_catalogo' => 'educacion', 'updated_at' => now(), 'created_at' => now()]
+        );
+        DB::table('categorias_beneficio')->updateOrInsert(
+            ['slug' => 'tecnologia'],
+            ['nombre' => 'Tecnología', 'icono' => 'laptop', 'orden' => 4, 'activo' => true, 'grupo_catalogo' => 'tecnologia', 'updated_at' => now(), 'created_at' => now()]
+        );
+
+        DB::table('categorias_beneficio')->whereIn('slug', ['restaurantes'])->update(['grupo_catalogo' => 'alimentacion']);
+        DB::table('categorias_beneficio')->whereIn('slug', ['salud-bienestar'])->update(['grupo_catalogo' => 'salud']);
+        DB::table('categorias_beneficio')->whereIn('slug', ['educacion-continua', 'libreria-utiles'])->update(['grupo_catalogo' => 'educacion']);
+    }
+
+    public function down()
+    {
+        Schema::dropIfExists('beneficio_reviews');
+        Schema::dropIfExists('eventos_puntos');
+        Schema::dropIfExists('acciones_puntos');
+
+        Schema::table('transacciones_puntos', function (Blueprint $table) {
+            if (Schema::hasColumn('transacciones_puntos', 'ciclo_academico')) $table->dropColumn('ciclo_academico');
+            if (Schema::hasColumn('transacciones_puntos', 'caduca_semestre')) $table->dropColumn('caduca_semestre');
+        });
+    }
+}

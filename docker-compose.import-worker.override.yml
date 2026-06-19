@@ -1,0 +1,32 @@
+services:
+  laravel:
+    volumes:
+      - ./logs/laravel:/var/www/laravel/storage/logs
+      - ./apps/laravel/storage/app:/var/www/laravel/storage/app
+
+  laravel-import-worker:
+    build:
+      context: ./apps/laravel
+    container_name: fidelidad_laravel_import_worker_dev
+    restart: unless-stopped
+    env_file:
+      - ./apps/laravel/.env
+    environment:
+      TZ: America/Lima
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_DATABASE: \upeu_fidelidad
+      DB_USERNAME: \fidelidad_user
+      DB_PASSWORD: \fidelidad_pass_dev
+      CACHE_DRIVER: file
+      SESSION_DRIVER: file
+      QUEUE_CONNECTION: database
+    working_dir: /var/www/laravel
+    command: sh -lc "php artisan queue:work database --queue=imports --tries=3 --timeout=1800 --sleep=2 --memory=512"
+    volumes:
+      - ./logs/laravel:/var/www/laravel/storage/logs
+      - ./apps/laravel/storage/app:/var/www/laravel/storage/app
+    depends_on:
+      - laravel
+      - postgres

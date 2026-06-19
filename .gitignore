@@ -1,0 +1,90 @@
+
+# EC2/local sensitive files
+.env
+.env.*
+*.pem
+*.key
+*.crt
+
+# Runtime/generated
+backups/
+logs/
+storage/logs/
+apps/laravel/storage/logs/
+apps/laravel/storage/framework/cache/
+apps/laravel/storage/framework/sessions/
+apps/laravel/storage/framework/views/
+apps/laravel/storage/app/imports/
+apps/laravel/storage/app/*.csv
+apps/laravel/storage/app/**/*.csv
+
+# Big local imports
+*.csv
+*.xlsx
+*.xls
+
+# Node/PHP generated
+node_modules/
+vendor/
+dist/
+build/
+
+# EC2/local sensitive files
+.env
+.env.*
+*.pem
+*.key
+*.crt
+
+# Runtime/generated
+backups/
+logs/
+storage/logs/
+apps/laravel/storage/logs/
+apps/laravel/storage/framework/cache/
+apps/laravel/storage/framework/sessions/
+apps/laravel/storage/framework/views/
+apps/laravel/storage/app/imports/
+apps/laravel/storage/app/*.csv
+apps/laravel/storage/app/**/*.csv
+
+# Big local imports
+*.csv
+*.xlsx
+*.xls
+
+# Node/PHP generated
+node_modules/
+vendor/
+dist/
+build/
+
+# EC2/local sensitive files
+.env
+.env.*
+*.pem
+*.key
+*.crt
+
+# Runtime/generated
+backups/
+logs/
+storage/logs/
+apps/laravel/storage/logs/
+apps/laravel/storage/framework/cache/
+apps/laravel/storage/framework/sessions/
+apps/laravel/storage/framework/views/
+apps/laravel/storage/app/imports/
+apps/laravel/storage/app/*.csv
+apps/laravel/storage/app/**/*.csv
+
+# Big local imports
+*.csv
+*.xlsx
+*.xls
+
+# Node/PHP generated
+node_modules/
+vendor/
+dist/
+build/

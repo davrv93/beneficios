@@ -1,0 +1,235 @@
+/* ============================================================
+   UPeU Fidelidad — Sistema de diseño
+   Paleta inspirada en el campus de Ñaña (cerros, tierra, verde
+   agrícola) y el programa de bienestar NEWSTART de la universidad.
+   ------------------------------------------------------------
+   Color:
+     --tierra-900: #2B1B12   (texto principal, profundo y cálido)
+     --tierra-700: #5C4030   (texto secundario)
+     --crema-100:  #FBF6EE   (fondo base, cálido no-blanco)
+     --crema-200:  #F2E9D8   (fondo de tarjetas alterno)
+     --verde-600:  #3F6B3E   (acento primario — bienestar/NEWSTART)
+     --oro-500:    #C79A3D   (acento secundario — nivel Oro/logros)
+     --terracota-500: #B85C38 (alertas suaves, vencimientos)
+   Tipografía:
+     Display: 'Fraunces' (serif cálida, institucional sin ser corporativa fría)
+     Texto:   'Inter' (utilitaria, legible en datos/tablas)
+   ============================================================ */
+
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap');
+
+:root {
+  --tierra-900: #2B1B12;
+  --tierra-700: #5C4030;
+  --tierra-400: #8A7361;
+  --crema-100: #FBF6EE;
+  --crema-200: #F2E9D8;
+  --crema-300: #E8DCC3;
+  --verde-600: #3F6B3E;
+  --verde-700: #2F5230;
+  --verde-100: #E4EEE0;
+  --oro-500: #C79A3D;
+  --oro-100: #F6ECD3;
+  --terracota-500: #B85C38;
+  --terracota-100: #F5E2D8;
+  --plata-500: #9AA3AC;
+
+  --font-display: 'Fraunces', Georgia, serif;
+  --font-body: 'Inter', system-ui, -apple-system, sans-serif;
+
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 22px;
+
+  --shadow-card: 0 2px 14px rgba(43, 27, 18, 0.08);
+  --shadow-card-hover: 0 8px 28px rgba(43, 27, 18, 0.14);
+
+  /* ── Capa de tema (default = "Clásico", el diseño original) ──────────
+     Estas variables son las que cambian por completo entre temas.
+     Toda tarjeta/superficie de la app debe usarlas en vez de valores
+     fijos como background:'#fff' para heredar el tema activo. */
+  --surface-bg: #FFFFFF;
+  --surface-border: none;
+  --surface-blur: none;
+  --surface-shadow: var(--shadow-card);
+  --surface-radius: var(--radius-md);
+  --page-bg: var(--crema-100);
+  --page-bg-image: none;
+  --sidebar-bg: var(--verde-700);
+  --header-bg: var(--tierra-900);
+  --chip-bg: #FFFFFF;
+  --accent-bg: linear-gradient(135deg, var(--verde-700), var(--verde-600));
+}
+
+/* =====================================================================
+   TEMAS SELECCIONABLES DESDE EL ADMIN
+   Se activan vía atributo data-theme en <html>, guardado en
+   localStorage (clave "fidelidad_theme"). Cada tema redefine solo la
+   capa semántica de superficie de arriba; el resto del sistema
+   (tipografía, paleta de marca, layout) se mantiene intacto a propósito
+   para que los 3 temas sigan sintiéndose parte de la misma app.
+   ===================================================================== */
+
+/* ---------- Glassmorfismo ----------
+   Fondo con gradiente vivo + tarjetas de vidrio esmerilado: blur fuerte,
+   bordes de 1px translúcidos y un highlight superior sutil. */
+html[data-theme='glass'] {
+  --surface-bg: rgba(255, 255, 255, 0.46);
+  --surface-border: 1px solid rgba(255, 255, 255, 0.55);
+  --surface-blur: blur(18px) saturate(160%);
+  --surface-shadow: 0 8px 32px rgba(43, 27, 18, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  --surface-radius: 20px;
+  --page-bg: #DCEBD9;
+  --page-bg-image:
+    radial-gradient(circle at 10% 12%, rgba(199, 154, 61, 0.35), transparent 42%),
+    radial-gradient(circle at 85% 18%, rgba(63, 107, 62, 0.4), transparent 45%),
+    radial-gradient(circle at 50% 90%, rgba(184, 92, 56, 0.3), transparent 50%),
+    linear-gradient(160deg, #DCEBD9, #F2E9D8 60%, #DCEBD9);
+  --sidebar-bg: rgba(47, 82, 48, 0.55);
+  --header-bg: rgba(43, 27, 18, 0.55);
+  --chip-bg: rgba(255, 255, 255, 0.5);
+  --accent-bg: linear-gradient(135deg, rgba(47, 82, 48, 0.85), rgba(63, 107, 62, 0.7));
+}
+
+html[data-theme='glass'] body {
+  background: var(--page-bg-image);
+  background-attachment: fixed;
+}
+
+html[data-theme='glass'] .superficie-tema {
+  -webkit-backdrop-filter: var(--surface-blur);
+  backdrop-filter: var(--surface-blur);
+}
+
+html[data-theme='glass'] aside,
+html[data-theme='glass'] header {
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+}
+
+/* ---------- Bento grid ----------
+   Bloques compactos en cuadrícula, contraste alto entre celdas de
+   distinto color de marca, radios generosos y sin blur: la cuadrícula
+   ES el lenguaje visual en vez de un efecto de superficie. */
+html[data-theme='bento'] {
+  --surface-bg: #FFFFFF;
+  --surface-border: 1px solid var(--crema-300);
+  --surface-blur: none;
+  --surface-shadow: 0 1px 2px rgba(43, 27, 18, 0.06);
+  --surface-radius: 24px;
+  --page-bg: #F2E9D8;
+  --page-bg-image: none;
+  --sidebar-bg: var(--tierra-900);
+  --header-bg: var(--tierra-900);
+  --chip-bg: var(--crema-200);
+  --accent-bg: var(--verde-600);
+}
+
+html[data-theme='bento'] .superficie-tema {
+  border: var(--surface-border);
+}
+
+/* Celdas bento alternas: cada tarjeta de una grilla toma un acento de
+   marca distinto en su borde superior, como en un tablero modular. */
+html[data-theme='bento'] .tema-grid > .superficie-tema:nth-child(6n+1) { border-top: 5px solid var(--verde-600); }
+html[data-theme='bento'] .tema-grid > .superficie-tema:nth-child(6n+2) { border-top: 5px solid var(--oro-500); }
+html[data-theme='bento'] .tema-grid > .superficie-tema:nth-child(6n+3) { border-top: 5px solid var(--terracota-500); }
+html[data-theme='bento'] .tema-grid > .superficie-tema:nth-child(6n+4) { border-top: 5px solid var(--verde-700); }
+html[data-theme='bento'] .tema-grid > .superficie-tema:nth-child(6n+5) { border-top: 5px solid var(--plata-500); }
+html[data-theme='bento'] .tema-grid > .superficie-tema:nth-child(6n+6) { border-top: 5px solid var(--oro-500); }
+
+/* ---------- Neobrutalismo ----------
+   Bordes negros gruesos, sombra dura desplazada (sin blur), esquinas
+   casi rectas y un ligero "press" al interactuar. Tipografía y paleta
+   de marca se mantienen — el riesgo visual va en el tratamiento, no en
+   reemplazar la identidad cromática de UPeU. */
+html[data-theme='brutal'] {
+  --surface-bg: #FFFFFF;
+  --surface-border: 3px solid var(--tierra-900);
+  --surface-blur: none;
+  --surface-shadow: 6px 6px 0 var(--tierra-900);
+  --surface-radius: 4px;
+  --page-bg: var(--crema-100);
+  --page-bg-image: none;
+  --sidebar-bg: var(--verde-600);
+  --header-bg: var(--tierra-900);
+  --chip-bg: #FFFFFF;
+  --accent-bg: var(--oro-500);
+}
+
+html[data-theme='brutal'] .superficie-tema {
+  border: var(--surface-border);
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+
+html[data-theme='brutal'] .superficie-tema:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 8px 8px 0 var(--tierra-900);
+}
+
+html[data-theme='brutal'] aside,
+html[data-theme='brutal'] header {
+  border-bottom: 3px solid var(--tierra-900);
+}
+
+html[data-theme='brutal'] button {
+  border-radius: 4px;
+}
+
+* { box-sizing: border-box; }
+
+html, body, #root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-body);
+  background: var(--page-bg);
+  color: var(--tierra-900);
+  -webkit-font-smoothing: antialiased;
+  transition: background 0.25s ease;
+}
+
+.superficie-tema {
+  background: var(--surface-bg);
+  border: var(--surface-border);
+  border-radius: var(--surface-radius);
+  box-shadow: var(--surface-shadow);
+  transition: background 0.25s ease, border 0.25s ease, box-shadow 0.25s ease, border-radius 0.25s ease;
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  margin: 0;
+  color: var(--tierra-900);
+}
+
+a { color: inherit; text-decoration: none; }
+
+button {
+  font-family: var(--font-body);
+  cursor: pointer;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible {
+  outline: 3px solid var(--oro-500);
+  outline-offset: 2px;
+}
+
+.pantalla-carga {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100vh;
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  color: var(--tierra-700);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}

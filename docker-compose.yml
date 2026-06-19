@@ -1,0 +1,348 @@
+# ============================================================
+# UPeU FIDELIDAD — Programa de Puntos y Beneficios
+# Universidad Peruana Unión — DTI / PJG SYSTEM CORP
+# ------------------------------------------------------------
+# Auth:    Django 5 + django-oauth-toolkit (Authorization Server OAuth2)
+# Backend: Laravel 8 / PHP 7.4 (API REST, motor de reglas, canjes)
+# Socket:  Node.js + Socket.IO (tiempo real: saldo, notificaciones)
+# Front:   React + Vite + TypeScript (SPA usuario + admin)
+# Mobile:  Flutter (build aparte, no corre en docker, ver apps/flutter)
+# DB:      PostgreSQL 16
+# Cache:   Redis 7 (cache, colas, pub/sub para sockets, rate-limit)
+# Proxy:   nginx (entrada única)
+#
+# Rango de puertos "alternos" del proyecto: 39000-39999
+# ============================================================
+
+networks:
+  fidelidad:
+    name: fidelidad_net_${ENV:-dev}
+    driver: bridge
+
+volumes:
+  php_sock:
+    name: fidelidad_phpsock_${ENV:-dev}
+  postgres_data: {}
+  redis_data: {}
+  pgadmin_data: {}
+  django_static: {}
+
+services:
+  # ── Base de datos ────────────────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: fidelidad_postgres_${ENV:-dev}
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-upeu_fidelidad}
+      POSTGRES_USER: ${POSTGRES_USER:-fidelidad_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fidelidad_pass_dev}
+      OAUTH_DB_NAME: ${OAUTH_DB_NAME:-upeu_fidelidad_oauth}
+      TZ: ${TZ:-America/Lima}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/init:/docker-entrypoint-initdb.d:ro
+    networks: [fidelidad]
+    ports:
+      - "${POSTGRES_BIND_IP:-127.0.0.1}:${POSTGRES_PORT:-39432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  pgadmin:
+    image: dpage/pgadmin4:8.12
+    container_name: fidelidad_pgadmin_${ENV:-dev}
+    restart: unless-stopped
+    depends_on: [postgres]
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL:-admin@upeu.edu.pe}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD:-admin123}
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+      TZ: ${TZ:-America/Lima}
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    networks: [fidelidad]
+    ports:
+      - "${PGADMIN_BIND_IP:-127.0.0.1}:${PGADMIN_PORT:-39433}:80"
+
+  # ── Cache / Cola / Pub-Sub ───────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: fidelidad_redis_${ENV:-dev}
+    restart: unless-stopped
+    command:
+      [
+        "redis-server",
+        "--requirepass",
+        "${REDIS_PASSWORD:-redis_pass_dev}",
+        "--appendonly",
+        "yes",
+      ]
+    volumes:
+      - redis_data:/data
+    networks: [fidelidad]
+    ports:
+      - "${REDIS_BIND_IP:-127.0.0.1}:${REDIS_PORT:-39379}:6379"
+    healthcheck:
+      test:
+        ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-redis_pass_dev}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # ── Django OAuth2 Authorization Server ───────────────────────────────────
+  django-oauth:
+    build:
+      context: ./apps/django-oauth
+      args: { PYTHON_VERSION: "3.12" }
+    image: fidelidad/django-oauth:${ENV:-dev}
+    container_name: fidelidad_django_oauth_${ENV:-dev}
+    restart: unless-stopped
+    env_file: [./apps/django-oauth/.env]
+    environment:
+      TZ: America/Lima
+      DJANGO_SETTINGS_MODULE: config.settings
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${OAUTH_DB_NAME:-upeu_fidelidad_oauth}
+      DB_USER: ${POSTGRES_USER:-fidelidad_user}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-fidelidad_pass_dev}
+      REDIS_URL: redis://:${REDIS_PASSWORD:-redis_pass_dev}@redis:6379/0
+    volumes:
+      - django_static:/app/staticfiles
+      - ./logs/django:/app/logs
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks: [fidelidad]
+    ports:
+      - "${DJANGO_PORT:-39800}:8000"
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          'python -c "import urllib.request;urllib.request.urlopen(''http://127.0.0.1:8000/health/'')" || exit 1',
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    logging:
+      { driver: "json-file", options: { max-size: "10m", max-file: "3" } }
+
+  # ── Backend Laravel 8 ─────────────────────────────────────────────────────
+  laravel:
+    platform: linux/amd64
+    build:
+      context: ./apps/laravel
+      args: { PHP_VERSION: "8.4" }
+    image: fidelidad/laravel:${ENV:-dev}
+    container_name: fidelidad_laravel_${ENV:-dev}
+    restart: unless-stopped
+    env_file: [./apps/laravel/.env]
+    environment:
+      TZ: America/Lima
+      APP_ENV: ${APP_ENV:-local}
+      APP_DEBUG: ${APP_DEBUG:-true}
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_DATABASE: ${POSTGRES_DB:-upeu_fidelidad}
+      DB_USERNAME: ${POSTGRES_USER:-fidelidad_user}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-fidelidad_pass_dev}
+      CACHE_DRIVER: file
+      SESSION_DRIVER: file
+      QUEUE_CONNECTION: redis
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-redis_pass_dev}
+      REDIS_PORT: 6379
+      OAUTH_SERVER_URL: http://django-oauth:8000
+      OAUTH_INTROSPECTION_URL: http://django-oauth:8000/api/introspect/
+      SOCKET_INTERNAL_URL: http://socket:39600
+      SOCKET_EMIT_TOKEN: ${SOCKET_EMIT_TOKEN:-change_me_socket_token}
+    volumes:
+      - php_sock:/run/php
+      - ./logs/php-fpm:/var/log/php-fpm
+      - ./logs/laravel:/var/www/laravel/storage/logs
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      django-oauth:
+        condition: service_healthy
+    networks: [fidelidad]
+    logging:
+      { driver: "json-file", options: { max-size: "10m", max-file: "3" } }
+    healthcheck:
+      test: ["CMD-SHELL", "php -v >/dev/null 2>&1 || exit 1"]
+      interval: 20s
+      timeout: 8s
+      retries: 12
+      start_period: 40s
+
+  # ── Worker de colas Laravel (puntos, notificaciones, fraude) ───────────────
+  laravel-worker:
+    platform: linux/amd64
+    image: fidelidad/laravel:${ENV:-dev}
+    container_name: fidelidad_laravel_worker_${ENV:-dev}
+    restart: unless-stopped
+    env_file: [./apps/laravel/.env]
+    environment:
+      TZ: America/Lima
+      APP_ENV: ${APP_ENV:-local}
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_DATABASE: ${POSTGRES_DB:-upeu_fidelidad}
+      DB_USERNAME: ${POSTGRES_USER:-fidelidad_user}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-fidelidad_pass_dev}
+      CACHE_DRIVER: file
+      QUEUE_CONNECTION: redis
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-redis_pass_dev}
+      REDIS_PORT: 6379
+      SOCKET_INTERNAL_URL: http://socket:39600
+      SOCKET_EMIT_TOKEN: ${SOCKET_EMIT_TOKEN:-change_me_socket_token}
+    command:
+      [
+        "php",
+        "artisan",
+        "queue:work",
+        "redis",
+        "--tries=3",
+        "--timeout=90",
+        "--sleep=2",
+      ]
+    volumes:
+      - ./logs/laravel:/var/www/laravel/storage/logs
+    depends_on:
+      laravel:
+        condition: service_healthy
+    networks: [fidelidad]
+    logging:
+      { driver: "json-file", options: { max-size: "10m", max-file: "3" } }
+
+  # ── Scheduler Laravel (expiración de puntos, campañas) ──────────────────────
+  laravel-scheduler:
+    platform: linux/amd64
+    image: fidelidad/laravel:${ENV:-dev}
+    container_name: fidelidad_laravel_scheduler_${ENV:-dev}
+    restart: unless-stopped
+    env_file: [./apps/laravel/.env]
+    environment:
+      TZ: America/Lima
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_DATABASE: ${POSTGRES_DB:-upeu_fidelidad}
+      DB_USERNAME: ${POSTGRES_USER:-fidelidad_user}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-fidelidad_pass_dev}
+      CACHE_DRIVER: file
+      QUEUE_CONNECTION: redis
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-redis_pass_dev}
+      REDIS_PORT: 6379
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      [
+        "while true; do php artisan schedule:run --verbose --no-interaction; sleep 60; done",
+      ]
+    volumes:
+      - ./logs/laravel:/var/www/laravel/storage/logs
+    depends_on:
+      laravel:
+        condition: service_healthy
+    networks: [fidelidad]
+    logging:
+      { driver: "json-file", options: { max-size: "10m", max-file: "3" } }
+
+  # ── Socket.IO (tiempo real + polling fallback) ───────────────────────────
+  socket:
+    build:
+      context: ./apps/socket
+      args: { NODE_VERSION: "20" }
+    image: fidelidad/socket:${ENV:-dev}
+    container_name: fidelidad_socket_${ENV:-dev}
+    restart: unless-stopped
+    env_file: [./apps/socket/.env]
+    environment:
+      TZ: America/Lima
+      NODE_ENV: ${NODE_ENV:-development}
+      PORT: 39600
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-redis_pass_dev}
+      OAUTH_INTROSPECTION_URL: http://django-oauth:8000/api/introspect/
+      SOCKET_EMIT_TOKEN: ${SOCKET_EMIT_TOKEN:-change_me_socket_token}
+      CORS_ORIGIN: ${CORS_ORIGIN:-*}
+    volumes:
+      - ./logs/socket:/app/logs
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks: [fidelidad]
+    ports:
+      - "${SOCKET_PORT:-39600}:39600"
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "wget -q -O /dev/null http://127.0.0.1:39600/health || exit 1",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    logging:
+      { driver: "json-file", options: { max-size: "10m", max-file: "3" } }
+
+  # ── Frontend React (SPA usuario + admin) ─────────────────────────────────
+  react:
+    build:
+      context: ./apps/react
+      args:
+        NODE_VERSION: "${NODE_VERSION:-20}"
+        VITE_MODE: "${VITE_MODE:-production}"
+        VITE_API_URL: "${VITE_API_URL:-/api}"
+        VITE_SOCKET_URL: "${VITE_SOCKET_URL:-/socket.io}"
+        VITE_OAUTH_URL: "${VITE_OAUTH_URL:-/oauth}"
+    image: fidelidad/react:${ENV:-dev}
+    container_name: fidelidad_react_${ENV:-dev}
+    restart: unless-stopped
+    environment: { TZ: America/Lima }
+    networks: [fidelidad]
+    ports:
+      - "${REACT_PORT:-39871}:80"
+    logging:
+      { driver: "json-file", options: { max-size: "10m", max-file: "3" } }
+
+  # ── Proxy nginx (entrada única) ───────────────────────────────────────────
+  proxy:
+    image: nginx:1.27-alpine
+    container_name: fidelidad_proxy_${ENV:-dev}
+    restart: unless-stopped
+    environment: { TZ: America/Lima }
+    ports:
+      - "${PROXY_PORT:-39080}:80"
+    volumes:
+      - ./proxy/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./proxy/conf.d:/etc/nginx/conf.d:ro
+      - php_sock:/run/php:ro
+      - ./logs/nginx:/var/log/nginx
+      - /etc/localtime:/etc/localtime:ro
+    networks: [fidelidad]
+    depends_on: [react, laravel, socket, django-oauth]
+    healthcheck:
+      test:
+        ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/healthz || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 15s
+    logging:
+      { driver: "json-file", options: { max-size: "10m", max-file: "3" } }
