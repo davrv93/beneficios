@@ -1,0 +1,15 @@
+vendor/
+node_modules/
+.git/
+.env
+.env.*
+!.env
+storage/logs/*
+storage/framework/cache/data/*
+storage/framework/sessions/*
+storage/framework/views/*
+!storage/logs/.gitkeep
+.phpunit.result.cache
+*.log
+.idea/
+.vscode/

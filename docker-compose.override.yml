@@ -1,0 +1,55 @@
+# ============================================================
+# Overrides automáticos para DESARROLLO (docker compose los aplica
+# siempre que existan, sin necesidad de -f adicional). Monta el
+# código fuente como volumen para que los cambios se reflejen sin
+# reconstruir la imagen. NO se usa en producción
+# (scripts/prod-up.sh invoca docker-compose.yml explícitamente,
+# ignorando este override).
+# ============================================================
+
+services:
+  laravel:
+    volumes:
+      - ./apps/laravel:/var/www/laravel
+      # Volumen anónimo: "protege" vendor/ del bind mount de arriba,
+      # para que conserve lo instalado por `composer install` dentro
+      # de la imagen en vez de quedar vacío con el código del host.
+      - laravel_vendor:/var/www/laravel/vendor
+      - php_sock:/run/php
+      - ./logs/php-fpm:/var/log/php-fpm
+      - ./logs/laravel:/var/www/laravel/storage/logs
+    environment:
+      APP_DEBUG: "true"
+
+  laravel-worker:
+    volumes:
+      - ./apps/laravel:/var/www/laravel
+      - laravel_vendor:/var/www/laravel/vendor
+
+  laravel-scheduler:
+    volumes:
+      - ./apps/laravel:/var/www/laravel
+      - laravel_vendor:/var/www/laravel/vendor
+
+  django-oauth:
+    volumes:
+      - ./apps/django-oauth:/app
+      - django_static:/app/staticfiles
+      - ./logs/django:/app/logs
+    environment:
+      DJANGO_DEBUG: "true"
+
+  socket:
+    volumes:
+      - ./apps/socket/src:/app/src
+      - ./logs/socket:/app/logs
+    environment:
+      NODE_ENV: development
+
+  react:
+    build:
+      args:
+        VITE_MODE: development
+
+volumes:
+  laravel_vendor: {}

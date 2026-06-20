@@ -1,0 +1,49 @@
+name: upeu_fidelidad
+description: App móvil del Programa de Fidelidad — Universidad Peruana Unión.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+
+  # Estado
+  provider: ^6.1.2
+
+  # Red / API
+  dio: ^5.7.0
+  socket_io_client: ^2.0.3+1
+
+  # Almacenamiento seguro de tokens OAuth
+  flutter_secure_storage: ^9.2.2
+
+  # Geolocalización (beneficios "cerca de mí" + notificaciones geolocalizadas)
+  geolocator: ^13.0.2
+
+  # QR de cupones (visualización offline del código ya canjeado)
+  qr_flutter: ^4.1.0
+
+  # Lector de QR por cámara (sin Firebase, sin dependencias nativas pesadas).
+  # Versión anclada (sin ^) a propósito: la firma de `errorBuilder` cambió
+  # entre 6.0.x y 7.x (de 3 a 2 parámetros), así que fijamos la versión
+  # exacta probada para evitar que un `flutter pub upgrade` futuro rompa
+  # la compilación silenciosamente.
+  mobile_scanner: 6.0.11
+
+  # Utilidades
+  intl: ^0.19.0
+  fl_chart: ^0.69.2
+  cached_network_image: ^3.4.1
+  connectivity_plus: ^6.1.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
